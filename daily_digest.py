@@ -1,5 +1,6 @@
 """One scheduled Physical AI research-to-email run (no LinkedIn posting)."""
 import json
+import html
 from contextlib import closing
 import logging
 import os
@@ -9,6 +10,7 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
@@ -21,11 +23,14 @@ DB = Path(os.environ.get("DIGEST_DB_PATH", "data/digest.sqlite3"))
 
 
 def settings():
-    required = ("OPENAI_API_KEY", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "EMAIL_FROM", "EMAIL_TO")
+    provider = os.environ.get("EMAIL_PROVIDER", "smtp").lower()
+    if provider not in ("smtp", "mailercloud"):
+        raise ValueError("EMAIL_PROVIDER must be smtp or mailercloud")
+    required = ("OPENAI_API_KEY", "EMAIL_FROM", "EMAIL_TO") + (("MAILERCLOUD_API_KEY",) if provider == "mailercloud" else ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
     missing = [name for name in required if not os.environ.get(name)]
     if missing:
         raise ValueError("Missing configuration: " + ", ".join(missing))
-    return {key: os.environ[key] for key in required}
+    return {**{key: os.environ[key] for key in required}, "EMAIL_PROVIDER": provider}
 
 
 def fetch_candidates():
@@ -97,6 +102,19 @@ def send_mail(config, paper, draft):
                     "This is based on the abstract only; check the full paper before publishing.\n\n"
                     + draft + "\n\nSource: " + paper["url"] + "\nPublished: " + paper["published"]
                     + "\n\nOriginal abstract:\n" + paper["abstract"])
+    if config.get("EMAIL_PROVIDER", "smtp") == "mailercloud":
+        text = msg.get_content()
+        payload = {"email": {"from": config["EMAIL_FROM"], "subject": str(msg["Subject"]),
+                   "text": text, "html": "<html><body><pre style=\"white-space:pre-wrap\">" + html.escape(text) + "</pre></body></html>",
+                   "recipients": {"to": [{"email": config["EMAIL_TO"]}]}},
+                   "metadata": {"campaignType": "transactional", "messageId": str(uuid.uuid4())}, "version": "1.0"}
+        request = urllib.request.Request("https://email-api.mailercloud.com/email", data=json.dumps(payload).encode("utf-8"),
+                  headers={"Authorization": config["MAILERCLOUD_API_KEY"], "Content-Type": "application/json"})
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as response:
+            result = json.load(response)
+        if result.get("status") != "SUCCESS":
+            raise RuntimeError("Mailercloud did not accept the email")
+        return
     with smtplib.SMTP(config["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "587")), timeout=30) as smtp:
         smtp.ehlo()
         smtp.starttls()

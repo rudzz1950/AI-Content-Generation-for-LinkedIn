@@ -10,6 +10,24 @@ import daily_digest
 
 
 class DigestTests(unittest.TestCase):
+    def test_mailercloud_payload_and_response(self):
+        from unittest.mock import MagicMock
+        import json
+        config = {"EMAIL_PROVIDER": "mailercloud", "MAILERCLOUD_API_KEY": "test-key", "EMAIL_FROM": "from@example.com", "EMAIL_TO": "to@example.com"}
+        paper = {"title": "Robot", "abstract": "Research", "url": "https://arxiv.org/abs/2509.19012", "published": "2025"}
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.return_value = b'{"status":"SUCCESS","statusCode":1000}'
+        opener = MagicMock()
+        opener.open.return_value = response
+        with patch.object(daily_digest.urllib.request, "build_opener", return_value=opener):
+            daily_digest.send_mail(config, paper, "Draft")
+        request = opener.open.call_args.args[0]
+        body = json.loads(request.data)
+        self.assertEqual(body["email"]["recipients"]["to"][0]["email"], "to@example.com")
+        self.assertEqual(request.get_header("Authorization"), "test-key")
+        self.assertIn("DRAFT FOR HUMAN REVIEW", body["email"]["text"])
+
     def test_postgres_connection_requires_tls_verification(self):
         from unittest.mock import MagicMock
         connection = MagicMock()
