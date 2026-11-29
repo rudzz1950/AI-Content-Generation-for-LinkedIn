@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+import sys
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,6 +10,14 @@ import daily_digest
 
 
 class DigestTests(unittest.TestCase):
+    def test_postgres_connection_requires_tls_verification(self):
+        from unittest.mock import MagicMock
+        connection = MagicMock()
+        driver = SimpleNamespace(connect=MagicMock(return_value=connection))
+        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://example/db"}), patch.dict(sys.modules, {"psycopg": driver}):
+            self.assertIs(daily_digest.database(), connection)
+        driver.connect.assert_called_once_with("postgresql://example/db", sslmode="verify-full", connect_timeout=10)
+
     def test_missing_configuration_fails_before_network(self):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
             daily_digest.settings()

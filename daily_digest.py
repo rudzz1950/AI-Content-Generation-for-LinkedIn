@@ -56,6 +56,14 @@ def fetch_candidates():
 
 
 def database():
+    database_url = os.environ.get("DATABASE_URL")
+    if database_url:
+        import psycopg
+        # Supabase connections must verify the server certificate.
+        conn = psycopg.connect(database_url, sslmode="verify-full", connect_timeout=10)
+        conn.execute("CREATE TABLE IF NOT EXISTS deliveries (paper_id TEXT PRIMARY KEY, status TEXT NOT NULL, draft TEXT NOT NULL, created_at TEXT NOT NULL)")
+        conn.commit()
+        return conn
     DB.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB, timeout=5)
     conn.execute("CREATE TABLE IF NOT EXISTS deliveries (paper_id TEXT PRIMARY KEY, status TEXT NOT NULL, draft TEXT NOT NULL, created_at TEXT NOT NULL)")
@@ -101,6 +109,7 @@ def main():
     config = settings()
     papers = fetch_candidates()
     with closing(database()) as db, db:
+        placeholder = "%s" if os.environ.get("DATABASE_URL") else "?"
         seen = {row[0] for row in db.execute("SELECT paper_id FROM deliveries")}
         paper = next((p for p in papers if p["id"].split("v")[0] not in seen), None)
         if not paper:
@@ -109,15 +118,15 @@ def main():
         draft = generate(paper, config["OPENAI_API_KEY"])
         key = paper["id"].split("v")[0]
         # Claim before sending: avoids automatic duplicate emails after an ambiguous SMTP failure.
-        db.execute("INSERT INTO deliveries VALUES (?, ?, ?, ?)", (key, "sending", draft, datetime.now(timezone.utc).isoformat()))
+        db.execute(f"INSERT INTO deliveries VALUES ({', '.join([placeholder] * 4)})", (key, "sending", draft, datetime.now(timezone.utc).isoformat()))
         db.commit()
         try:
             send_mail(config, paper, draft)
         except Exception:
-            db.execute("UPDATE deliveries SET status='delivery_unknown' WHERE paper_id=?", (key,))
+            db.execute(f"UPDATE deliveries SET status='delivery_unknown' WHERE paper_id={placeholder}", (key,))
             db.commit()
             raise
-        db.execute("UPDATE deliveries SET status='sent' WHERE paper_id=?", (key,))
+        db.execute(f"UPDATE deliveries SET status='sent' WHERE paper_id={placeholder}", (key,))
         db.commit()
         LOG.info("Delivered draft for %s", key)
 
