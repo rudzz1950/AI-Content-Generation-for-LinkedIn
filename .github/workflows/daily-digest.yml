@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   digest:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_DIGEST == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
