@@ -21,6 +21,8 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'smtp' }}
+      MAILERCLOUD_API_KEY: ${{ secrets.MAILERCLOUD_API_KEY }}
       SMTP_HOST: ${{ secrets.SMTP_HOST }}
       SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
       SMTP_USER: ${{ secrets.SMTP_USER }}
