@@ -28,10 +28,11 @@ class ResearchAgent:
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json"
                 },
-                json=payload
+                json=payload,
+                timeout=60
             )
             response.raise_for_status()
             return response.json()['choices'][0]['message']['content']
         except Exception as e:
             print(f"Research Agent Error: {e}")
-            return f"Research failed: {str(e)}"
+            raise RuntimeError("Research failed") from e

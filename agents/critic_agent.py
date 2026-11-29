@@ -35,11 +35,7 @@ class CriticAgent:
             
         except Exception as e:
             print(f"Critic Agent Error: {e}")
-            return {
-                "score": 5, 
-                "feedback": f"Error during critique: {e}",
-                "revised_post": draft
-            }
+            raise RuntimeError("Critique failed") from e
             
     def _parse_json(self, content: str) -> dict:
         """robust json parsing from LLM output."""
@@ -47,8 +43,4 @@ class CriticAgent:
             return json.loads(content)
         except json.JSONDecodeError:
             print("Failed to parse Critic JSON. Returning raw content.")
-            return {
-                "score": 5, 
-                "feedback": content,
-                "revised_post": "" 
-            }
+            raise ValueError("Critic returned invalid JSON")

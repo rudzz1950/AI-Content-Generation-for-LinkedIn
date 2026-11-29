@@ -42,4 +42,4 @@ class WriterAgent:
             return response.text.strip()
         except Exception as e:
             print(f"Writer Agent Error: {e}")
-            return f"Draft generation failed: {str(e)}"
+            raise RuntimeError("Draft generation failed") from e

@@ -1,7 +1,8 @@
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import time
 from typing import List, Dict
 from config import RSS_FEEDS, MAX_ARTICLES_PER_FEED
@@ -38,7 +39,8 @@ class WebScraper:
                 "content": text.strip(),
                 "source": "Web Scraper",
                 "url": url,
-                "date": datetime.now().isoformat()
+                "date": "",
+                "retrieved_at": datetime.now(timezone.utc).isoformat()
             }
         except Exception as e:
             print(f"Error scraping {url}: {e}")
@@ -62,7 +64,8 @@ class NewsFetcher:
                     article_data = {
                         "title": entry.title,
                         "url": entry.link,
-                        "date": datetime.now().isoformat(), # Default if missing
+                        "date": self._published_date(entry),
+                        "retrieved_at": datetime.now(timezone.utc).isoformat(),
                         "source": feed.feed.get('title', 'Unknown Source')
                     }
                     
@@ -78,3 +81,23 @@ class NewsFetcher:
                 
         print(f"Total articles fetched: {len(articles)}")
         return articles
+
+    @staticmethod
+    def _published_date(entry):
+        """Return the feed's publication timestamp, never the fetch time."""
+        value = entry.get("published") or entry.get("updated")
+        if not value:
+            return ""
+        try:
+            parsed = parsedate_to_datetime(value)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return parsed.astimezone(timezone.utc).isoformat()
+        except (TypeError, ValueError, OverflowError):
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.astimezone(timezone.utc).isoformat()
+            except (TypeError, ValueError, OverflowError):
+                return ""
