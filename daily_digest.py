@@ -66,7 +66,8 @@ def database():
         import psycopg
         # Supabase connections must verify the server certificate.
         conn = psycopg.connect(database_url, sslmode="verify-full", connect_timeout=10)
-        conn.execute("CREATE TABLE IF NOT EXISTS deliveries (paper_id TEXT PRIMARY KEY, status TEXT NOT NULL, draft TEXT NOT NULL, created_at TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS public.deliveries (paper_id TEXT PRIMARY KEY, status TEXT NOT NULL, draft TEXT NOT NULL, created_at TEXT NOT NULL)")
+        conn.execute("ALTER TABLE public.deliveries ENABLE ROW LEVEL SECURITY")
         conn.commit()
         return conn
     DB.parent.mkdir(parents=True, exist_ok=True)

@@ -35,6 +35,7 @@ class DigestTests(unittest.TestCase):
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://example/db"}), patch.dict(sys.modules, {"psycopg": driver}):
             self.assertIs(daily_digest.database(), connection)
         driver.connect.assert_called_once_with("postgresql://example/db", sslmode="verify-full", connect_timeout=10)
+        self.assertTrue(any("ENABLE ROW LEVEL SECURITY" in c.args[0] for c in connection.execute.call_args_list))
 
     def test_missing_configuration_fails_before_network(self):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
