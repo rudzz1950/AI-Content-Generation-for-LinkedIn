@@ -11,6 +11,7 @@ import review_app
 class ReviewTests(unittest.TestCase):
     def test_url_validation(self):
         self.assertEqual(review_app.paper_id("https://arxiv.org/abs/2401.12345v2"), "2401.12345v2")
+        self.assertEqual(review_app.paper_id("https://arxiv.org/html/2509.19012v1"), "2509.19012v1")
         for url in ("http://arxiv.org/abs/2401.12345", "https://arxiv.org.evil.test/abs/2401.12345", "https://arxiv.org/abs/2401.12345?x=1", "https://127.0.0.1/abs/2401.12345"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 review_app.paper_id(url)

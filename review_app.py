@@ -24,10 +24,10 @@ def paper_id(value):
     if value.startswith(("https://", "http://")):
         url = urllib.parse.urlparse(value)
         if url.scheme != "https" or url.hostname not in ("arxiv.org", "www.arxiv.org") or url.query or url.fragment:
-            raise ValueError("Use an HTTPS arxiv.org abstract URL or an arXiv ID")
-        match = re.fullmatch(r"/abs/(.+)", url.path)
+            raise ValueError("Use an HTTPS arxiv.org URL or an arXiv ID")
+        match = re.fullmatch(r"/(?:abs|html)/(.+)", url.path)
         if not match:
-            raise ValueError("Use an arXiv /abs/ URL")
+            raise ValueError("Use an arXiv /abs/ or /html/ URL")
         value = match.group(1)
     if not ARXIV_ID.fullmatch(value):
         raise ValueError("Invalid arXiv identifier")
