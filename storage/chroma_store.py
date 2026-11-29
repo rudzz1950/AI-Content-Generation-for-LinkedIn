@@ -17,21 +17,20 @@ class ChromaStore:
             )
             print("--- DEBUG: ChromaDB Collection Loaded ---")
         except Exception as e:
-            print(f"CRITICAL CHROMA ERROR: {e}")
-            print("Falling back to EphemeralClient...")
-            self.client = chromadb.EphemeralClient()
-            self.collection = self.client.get_or_create_collection(name=collection_name)
+            raise RuntimeError("Could not open persistent article storage") from e
         
     def add_documents(self, documents: List[Dict], embeddings: List[List[float]]):
         """Add chunks + embeddings to ChromaDB."""
         if not documents:
             return
+        if len(documents) != len(embeddings):
+            raise ValueError("Each document must have an embedding")
             
         ids = [f"{doc['metadata']['url']}_{doc['metadata']['chunk_index']}" for doc in documents]
         metadatas = [doc['metadata'] for doc in documents]
         texts = [doc['text'] for doc in documents]
         
-        self.collection.add(
+        self.collection.upsert(
             ids=ids,
             embeddings=embeddings,
             metadatas=metadatas,

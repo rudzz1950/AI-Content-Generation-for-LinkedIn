@@ -1,0 +1,6 @@
+.test-deps/
+__pycache__/
+*.pyc
+.env
+data/review.sqlite3*
+data/digest.sqlite3*

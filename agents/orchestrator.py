@@ -79,7 +79,7 @@ class OrchestratorAgent:
         # or we could prompt the writer again with feedback.
         
         # Taking Critic's suggested revision directly for efficiency:
-        new_draft = state["review"].get("revised_post", state["draft"])
+        new_draft = state["review"].get("revised_post") or state["draft"]
         
         return {
             "draft": new_draft, 
@@ -93,10 +93,12 @@ class OrchestratorAgent:
         count = state["revision_count"]
         
         # Approve if score is high OR max revisions reached
-        if score >= 8 or count >= 3:
+        if score >= 8:
             state["final_post"] = state["draft"]
             print(f"--- Post Approved (Score: {score}) ---")
             return "approved"
+        elif count >= 3:
+            raise RuntimeError("Draft did not pass review after three revisions")
         else:
             print(f"--- Requesting Revision (Score: {score}) ---")
             return "revise"
