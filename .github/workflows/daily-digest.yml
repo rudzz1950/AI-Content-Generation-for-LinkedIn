@@ -1,0 +1,41 @@
+name: Physical AI research digest
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 03:30 UTC = 09:00 Asia/Kolkata, which does not observe DST.
+    - cron: '30 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: physical-ai-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
+      OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Require persistent database
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo 'DATABASE_URL is required; refusing to use ephemeral SQLite.' >&2
+            exit 1
+          fi
+      - name: Install PostgreSQL driver
+        run: python -m pip install -r requirements-digest.txt
+      - name: Run digest
+        run: python daily_digest.py
