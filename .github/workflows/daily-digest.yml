@@ -2,6 +2,14 @@ name: Physical AI research digest
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run a connection test or the full digest'
+        type: choice
+        options:
+          - connection-test
+          - digest
+        default: connection-test
   schedule:
     # 03:30 UTC = 09:00 Asia/Kolkata, which does not observe DST.
     - cron: '30 3 * * *'
@@ -41,4 +49,8 @@ jobs:
       - name: Install PostgreSQL driver
         run: python -m pip install -r requirements-digest.txt
       - name: Run digest
+        if: github.event_name == 'schedule' || inputs.mode == 'digest'
         run: python daily_digest.py
+      - name: Test database and send a test email
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'connection-test'
+        run: python test_connections.py
